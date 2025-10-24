@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Human Detection</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #000000;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            color: #fff;
+        }
+        
+        .container {
+            background: #000000;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+            max-width: 900px;
+            width: 100%;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            position: relative;
+        }
+        
+        .mac-title-bar {
+            display: none;
+        }
+        
+        .content-wrapper {
+            margin-top: 0;
+        }
+        
+        h1 {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            text-align: center;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+        }
+        
+        .subtitle {
+            text-align: center;
+            color: #aaa;
+            margin-bottom: 30px;
+            font-size: 1.1em;
+        }
+        
+        .video-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            margin: 0 auto;
+            background: #000000;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+        }
+        
+        #video {
+            width: 100%;
+            display: block;
+        }
+        
+        #canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+        
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-top: 25px;
+        }
+        
+        button {
+            padding: 12px 30px;
+            font-size: 16px;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        #startBtn {
+            background: linear-gradient(135deg, #ff5f56, #e2463f);
+            color: white;
+            box-shadow: 0 4px 10px rgba(226, 70, 63, 0.4);
+        }
+        
+        #startBtn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 15px rgba(226, 70, 63, 0.6);
+        }
+        
+        #stopBtn {
+            background: linear-gradient(135deg, #27c93f, #1ea82d);
+            color: white;
+            box-shadow: 0 4px 10px rgba(30, 168, 45, 0.4);
+        }
+        
+        #stopBtn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 15px rgba(30, 168, 45, 0.6);
+        }
+        
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .stats {
+            margin-top: 25px;
+            padding: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            border-radius: 15px;
+            display: flex;
+            justify-content: space-around;
+            flex-wrap: wrap;
+            gap: 15px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .stat-item {
+            text-align: center;
+        }
+        
+        .stat-label {
+            color: #aaa;
+            font-size: 0.9em;
+            margin-bottom: 5px;
+        }
+        
+        .stat-value {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            font-size: 1.8em;
+            font-weight: bold;
+        }
+        
+        .status {
+            text-align: center;
+            margin-top: 15px;
+            padding: 15px;
+            border-radius: 10px;
+            font-weight: 600;
+            font-size: 1.1em;
+        }
+        
+        .status.loading {
+            background: rgba(0, 0, 0, 0.7);
+            color: #ffc107;
+            border: 1px solid rgba(255, 193, 7, 0.3);
+        }
+        
+        .status.ready {
+            background: rgba(0, 0, 0, 0.7);
+            color: #4caf50;
+            border: 1px solid rgba(76, 175, 80, 0.3);
+        }
+        
+        .status.error {
+            background: rgba(0, 0, 0, 0.7);
+            color: #f44336;
+            border: 1px solid rgba(244, 67, 54, 0.3);
+        }
+
+        .loading-spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255, 193, 7, 0.3);
+            border-radius: 50%;
+            border-top-color: #ffc107;
+            animation: spin 1s ease-in-out infinite;
+            margin-left: 10px;
+            vertical-align: middle;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+            overflow: hidden;
+            margin-top: 10px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="content-wrapper">
+            <h1>🤖 AI Detection</h1>
+           
+            
+            <div class="video-container">
+                <video id="video" autoplay playsinline muted></video>
+                <canvas id="canvas"></canvas>
+            </div>
+            
+            <div class="controls">
+                <button id="startBtn" disabled>Start Detection</button>
+                <button id="stopBtn" disabled>Stop Detection</button>
+            </div>
+            
+            <div class="stats">
+                <div class="stat-item">
+                    <div class="stat-label">Humans Detected</div>
+                    <div class="stat-value" id="humanCount">0</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">Total Objects</div>
+                    <div class="stat-value" id="objectCount">0</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">FPS</div>
+                    <div class="stat-value" id="fps">0</div>
+                </div>
+            </div>
+            
+            <div id="status" class="status loading">
+                Initializing AI Model<span class="loading-spinner"></span>
+                <div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.11.0/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
+    
+    <script>
+        const video = document.getElementById('video');
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const startBtn = document.getElementById('startBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const statusDiv = document.getElementById('status');
+        const progressBar = document.getElementById('progress');
+        const humanCountDiv = document.getElementById('humanCount');
+        const objectCountDiv = document.getElementById('objectCount');
+        const fpsDiv = document.getElementById('fps');
+        
+        let model;
+        let stream;
+        let animationId;
+        let lastTime = Date.now();
+        let frameCount = 0;
+        let isDetecting = false;
+        
+        function updateProgress(percent, message) {
+            progressBar.style.width = percent + '%';
+            statusDiv.innerHTML = message + '<span class="loading-spinner"></span><div class="progress-bar"><div class="progress-fill" style="width:' + percent + '%"></div></div>';
+        }
+        
+        async function loadModel() {
+            try {
+                updateProgress(10, '⏳ Loading TensorFlow.js');
+                await tf.ready();
+                console.log('✓ TensorFlow.js loaded');
+                updateProgress(50, '⏳ Loading AI Detection Model');
+                model = await cocoSsd.load();
+                console.log('✓ COCO-SSD model loaded');
+                updateProgress(100, '✓ AI Model Ready');
+                setTimeout(() => {
+                    statusDiv.innerHTML = '✓ AI Model Ready! Click "Start Detection" to begin';
+                    statusDiv.className = 'status ready';
+                    startBtn.disabled = false;
+                }, 500);
+            } catch (error) {
+                console.error('❌ Error loading model:', error);
+                statusDiv.innerHTML = '✗ Error: ' + error.message + '<br><small>Check your internet connection and refresh the page</small>';
+                statusDiv.className = 'status error';
+            }
+        }
+        
+        async function startCamera() {
+            try {
+                statusDiv.innerHTML = '📷 Starting camera...';
+                statusDiv.className = 'status loading';
+                const constraints = {
+                    video: { 
+                        facingMode: 'user',
+                        width: { ideal: 640 },
+                        height: { ideal: 480 }
+                    }
+                };
+                stream = await navigator.mediaDevices.getUserMedia(constraints);
+                video.srcObject = stream;
+                video.onloadedmetadata = () => {
+                    video.play();
+                    canvas.width = video.videoWidth;
+                    canvas.height = video.videoHeight;
+                    isDetecting = true;
+                    detectFrame();
+                    startBtn.disabled = true;
+                    stopBtn.disabled = false;
+                    statusDiv.innerHTML = '🎥 Detection Active - Move in front of camera!';
+                    statusDiv.className = 'status ready';
+                };
+            } catch (error) {
+                console.error('❌ Camera error:', error);
+                let errorMsg = '✗ Camera Access Denied<br><small>';
+                if (error.name === 'NotAllowedError') {
+                    errorMsg += 'Please allow camera access in your browser settings</small>';
+                } else if (error.name === 'NotFoundError') {
+                    errorMsg += 'No camera found on your device</small>';
+                } else {
+                    errorMsg += error.message + '</small>';
+                }
+                statusDiv.innerHTML = errorMsg;
+                statusDiv.className = 'status error';
+                startBtn.disabled = false;
+            }
+        }
+        
+        function stopCamera() {
+            isDetecting = false;
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+                stream = null;
+            }
+            if (animationId) {
+                cancelAnimationFrame(animationId);
+                animationId = null;
+            }
+            video.srcObject = null;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            startBtn.disabled = false;
+            stopBtn.disabled = true;
+            statusDiv.innerHTML = '⏸ Detection Stopped';
+            statusDiv.className = 'status';
+            humanCountDiv.textContent = '0';
+            objectCountDiv.textContent = '0';
+            fpsDiv.textContent = '0';
+        }
+        
+        async function detectFrame() {
+            if (!isDetecting || !model) return;
+            try {
+                const predictions = await model.detect(video);
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                let humanCount = 0;
+                predictions.forEach(prediction => {
+                    if (prediction.class === 'person') {
+                        humanCount++;
+                    }
+                    const [x, y, width, height] = prediction.bbox;
+                    const isHuman = prediction.class === 'person';
+                    if (isHuman) {
+                        ctx.shadowBlur = 20;
+                        ctx.shadowColor = '#00ff00';
+                    }
+                    ctx.strokeStyle = isHuman ? '#00ff00' : '#00ffff';
+                    ctx.lineWidth = 3;
+                    ctx.strokeRect(x, y, width, height);
+                    ctx.shadowBlur = 0;
+                    ctx.fillStyle = isHuman ? 'rgba(0, 255, 0, 0.15)' : 'rgba(0, 255, 255, 0.15)';
+                    ctx.fillRect(x, y, width, height);
+                    const label = `${prediction.class.toUpperCase()} ${Math.round(prediction.score * 100)}%`;
+                    ctx.font = 'bold 16px Arial';
+                    const textWidth = ctx.measureText(label).width;
+                    ctx.fillStyle = isHuman ? '#00ff00' : '#00ffff';
+                    ctx.fillRect(x - 2, y - 32, textWidth + 20, 30);
+                    ctx.fillStyle = '#000';
+                    ctx.fillText(label, x + 8, y - 10);
+                });
+                humanCountDiv.textContent = humanCount;
+                objectCountDiv.textContent = predictions.length;
+                frameCount++;
+                const currentTime = Date.now();
+                if (currentTime - lastTime >= 1000) {
+                    fpsDiv.textContent = frameCount;
+                    frameCount = 0;
+                    lastTime = currentTime;
+                }
+            } catch (error) {
+                console.error('Detection error:', error);
+            }
+            animationId = requestAnimationFrame(detectFrame);
+        }
+        
+        startBtn.addEventListener('click', startCamera);
+        stopBtn.addEventListener('click', stopCamera);
+        
+        if (typeof tf === 'undefined' || typeof cocoSsd === 'undefined') {
+            statusDiv.innerHTML = '✗ Failed to load AI libraries<br><small>Check your internet connection and refresh</small>';
+            statusDiv.className = 'status error';
+        } else {
+            loadModel();
+        }
+    </script>
+</body>
+</html>
